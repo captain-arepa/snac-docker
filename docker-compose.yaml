@@ -1,0 +1,61 @@
+services:
+  snac:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: snac-local:production
+    restart: unless-stopped
+    init: true
+    user: "${SNAC_UID:-1000}:${SNAC_GID:-1000}"
+    environment:
+      SNAC_BASE_URL: "${SNAC_BASE_URL:?Set SNAC_BASE_URL in .env}"
+      SNAC_PORT: "${SNAC_PORT:-8001}"
+      TZ: "${TZ:-UTC}"
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8001}:${SNAC_PORT:-8001}"
+    volumes:
+      - type: bind
+        source: "${DATA_DIR:-./data}"
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${IMPORT_DIR:-./imports}"
+        target: /imports
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${UPLOAD_DIR:-./uploads}"
+        target: /uploads
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${EMOJI_DIR:-./emojis}"
+        target: /emojis
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'curl --fail --silent --show-error --max-time 5 "http://127.0.0.1:$${SNAC_PORT}$$(jq -r .prefix /data/snac/server.json)/" >/dev/null'
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

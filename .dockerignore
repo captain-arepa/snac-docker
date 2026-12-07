@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!docker/
+!docker/entrypoint.sh
+!snac2/
+!snac2/Makefile
+!snac2/*.c
+!snac2/*.h
+!snac2/po/
+!snac2/po/*.po
+!snac2/doc/
+!snac2/doc/snac.1
+!snac2/doc/snac.5
+!snac2/doc/snac.8

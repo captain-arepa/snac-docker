@@ -1,2 +1,6 @@
 snac2/
 .env
+data/
+imports/
+uploads/
+emojis/

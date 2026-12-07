@@ -1,1 +1,208 @@
 # snac-docker
+
+Production Docker Compose deployment built from the local [snac2 source](./snac2),
+with **Ubuntu host nginx** terminating TLS. No nginx container is needed.
+The supplied [Dockerfile](./Dockerfile) runs snac as a non-root user, compiles
+Linux Landlock support, and includes CA certificates and translations.
+
+## First deployment
+
+1. Install Docker Engine and the Compose plugin on the server. Point your domain's
+   DNS to it. For a home server, forward TCP 80/443 to nginx and arrange a reachable
+   public IP (CGNAT needs an alternative ingress). Only publish an AAAA record if
+   IPv6 actually reaches nginx. Federation requires a publicly reachable HTTPS URL.
+2. Edit the generated `.env` before starting (on a fresh clone, first copy
+   [.env.example](./.env.example) to `.env`; the real `.env` is git-ignored):
+   - `SNAC_BASE_URL`: permanent public URL, e.g. `https://social.example.com`
+     or `https://social.example.com/fedi`. Do not change an existing instance's
+     domain/prefix: posts and accounts use these identities.
+   - `HOST_PORT`: localhost port used by nginx; `SNAC_PORT`: container port
+     (1024-65535). These may differ.
+   - `SNAC_UID` / `SNAC_GID`: numeric non-root host data owner; `TZ`: timezone.
+   - `DATA_DIR`: persistent data parent. `IMPORT_DIR`, `UPLOAD_DIR`, `EMOJI_DIR`:
+     read-only host staging folders. Relative paths are relative to this project.
+3. Create the directories **with the values you selected**. Default example:
+
+   ```sh
+   mkdir -p data imports uploads emojis
+   sudo -A chown 1000:1000 data
+   chmod 770 data
+   chmod 755 imports uploads emojis
+   chmod 600 .env
+   docker compose config --quiet
+   docker compose up -d --build
+   docker compose ps
+   docker compose logs --tail=100 snac
+   ```
+
+   Staged files must be readable by the configured container UID/GID. Compose
+   intentionally refuses missing bind directories rather than creating root-owned
+   ones. No user is created automatically and no passwords are logged at startup.
+   Data initializes once inside `DATA_DIR/snac`; subsequent starts preserve it.
+4. Add your first user (the generated password is shown only in this terminal):
+
+   ```sh
+   docker compose exec snac snac adduser /data/snac admin
+   ```
+
+   Visit `SNAC_BASE_URL/admin` after configuring nginx, log in and change the
+   password in user settings. Additional users use the same command with another
+   username. To reset a password:
+
+   ```sh
+   docker compose exec snac snac resetpwd /data/snac admin
+   ```
+
+## Host nginx and TLS
+
+Use [docker/nginx.conf](./docker/nginx.conf) as your host site configuration.
+Replace the domain, certificate paths, and upstream port (`HOST_PORT`). Obtain a
+valid certificate first (e.g. using Certbot and a temporary HTTP-only site), then
+enable the TLS site, run `sudo -A nginx -t`, and reload nginx with
+`sudo -A systemctl reload nginx`. Renew certificates automatically.
+
+The example proxies the **entire dedicated domain**, including WebFinger,
+NodeInfo, Mastodon API/OAuth, and optional URL prefixes. If sharing a domain with
+another application, adapt the explicit locations in [snac.8](./snac2/doc/snac.8);
+proxying only `/fedi` is insufficient. Do not strip the prefix in `proxy_pass`.
+nginx forwards `Host` and overwrites `X-Forwarded-For` with the actual client IP,
+which snac uses for login throttling. If another trusted proxy precedes nginx,
+configure nginx's real-IP module for that proxy only.
+
+`client_max_body_size` controls nginx's upload limit; adjust the example's 64 MiB
+to your needs. This is a **host nginx setting**, not a Compose environment setting.
+Port 8001 is bound only to `127.0.0.1`; do not expose it through your firewall or
+router. Allow incoming 80/443 (and your administration access), and outbound DNS
+and HTTPS for federation. Use current Docker Engine: do not rely on UFW alone to
+protect Docker-published ports.
+
+Check locally (append `/fedi/` if configured) and through TLS:
+
+```sh
+curl --fail http://127.0.0.1:8001/
+curl --fail https://social.example.com/
+```
+
+## Storage, imports, media and emojis
+
+Per [snac.5](./snac2/doc/snac.5) and [snac.8](./snac2/doc/snac.8), snac has
+**no global configurable upload/import/emoji directory**:
+
+| Content | Live container path |
+| --- | --- |
+| Server configuration and custom emoji mapping | `/data/snac/server.json`, `/data/snac/emojis.json` |
+| User uploads, avatars, headers, and other served media | `/data/snac/user/USER/static/` |
+| User CSV imports / exports | `/data/snac/user/USER/import/`, `/data/snac/user/USER/export/` |
+| Objects, timelines, keys, queues, tokens | Other directories under `/data/snac/` |
+
+All live data, including media, is covered by the single `DATA_DIR` bind mount.
+Keep it on one hard-link-capable filesystem, such as ext4 or XFS. **Do not mount
+object or user subdirectories separately**; snac links objects across those
+directories. The staging mounts can be on different filesystems because files
+are copied into live storage, not hard-linked from staging.
+
+### CSV imports
+
+Put Mastodon CSV exports (`following_accounts.csv`, `blocked_accounts.csv`,
+`bookmarks.csv`, `lists.csv`) into `IMPORT_DIR` on the host. For user `admin`:
+
+```sh
+docker compose exec snac mkdir -p /data/snac/user/admin/import
+docker compose exec snac sh -c 'cp /imports/*.csv /data/snac/user/admin/import/'
+docker compose exec snac snac import_csv /data/snac admin
+```
+
+For multiple users, use separate staging subfolders and adjust the copy source.
+Export with `docker compose exec snac snac export_csv /data/snac admin`.
+CSV import is not a full account/follower migration; follow the migration steps
+in [snac.8](./snac2/doc/snac.8) when moving an account.
+
+### Media uploads
+
+Upload through the web UI or Mastodon API; snac stores the files in the user's
+`static/` directory automatically. `UPLOAD_DIR` is for media submitted via CLI:
+
+```sh
+# Place photo.jpg in the host UPLOAD_DIR first.
+docker compose exec snac mkdir -p /data/snac/user/admin/import
+docker compose exec snac cp /uploads/photo.jpg /data/snac/user/admin/import/photo.jpg
+docker compose exec snac snac note /data/snac admin "My photo" /data/snac/user/admin/import/photo.jpg
+```
+
+This posts publicly. Copying into the data tree first allows the CLI to read the
+file under Landlock. The attachment is then copied into snac storage; staging is
+not a separate media server. Do not enable `strip_exif` without adding the
+documented ImageMagick/ffmpeg dependencies; this image does not include them.
+
+### Custom image emojis
+
+Place an image such as `wave.png` in `EMOJI_DIR`, then copy it into an existing
+user's served static directory:
+
+```sh
+docker compose exec snac mkdir -p /data/snac/user/admin/static/emoji
+docker compose exec snac cp /emojis/wave.png /data/snac/user/admin/static/emoji/
+```
+
+Edit the generated `DATA_DIR/snac/emojis.json` on the host, preserving other
+mappings, and add:
+
+```json
+":wave:": "https://social.example.com/admin/s/emoji/wave.png"
+```
+
+Include your prefix if configured (`/fedi/admin/s/emoji/wave.png`). This is a
+member of the existing JSON object, not a complete JSON document. Restart snac
+after changing mappings. Do not delete image files referenced by existing posts.
+
+## Configuration and operations
+
+Edit `DATA_DIR/snac/server.json` while snac is stopped and restart it afterwards.
+See [snac.8](./snac2/doc/snac.8) for administrator identity/title, retention,
+thread counts, SMTP, moderation and other settings. The entrypoint manages only
+the Docker listener (`address`, `port`, `fastcgi`) on each daemon start; other
+settings are preserved. Email notifications require configured SMTP because
+this image has no sendmail. SMTP credentials stored in the data tree are secrets.
+Protect it and backups; do not commit them.
+
+The root filesystem and staging mounts are read-only, capabilities are dropped,
+and logs rotate at 3 x 10 MiB. Landlock availability depends on the host kernel
+and Docker syscall policy; inspect startup logs rather than assuming it is active.
+The healthcheck requests the actual instance page. An unhealthy status does not
+automatically restart a running process; monitor health, disk space, backups and
+certificate renewal. Keep a single daemon per data tree.
+
+### Backup and restore
+
+Stop snac for a consistent backup. With default paths:
+
+```sh
+docker compose stop snac
+sudo -A tar -C data -cpf /safe/backup/snac.tar snac
+docker compose start snac
+```
+
+Create `/safe/backup` separately and protect it. Back up `.env` and host nginx/TLS
+configuration securely too. `tar` preserves hard links; `rsync` needs `-aH`.
+Restore into an empty data parent while stopped, preserve ownership, and use the
+original public URL. Do not restore over a live instance.
+
+### Upgrade
+
+Back up first, update the local source, and stop the daemon before changing layout:
+
+```sh
+docker compose stop snac
+docker compose build --pull snac
+docker compose run --rm --no-deps snac upgrade /data/snac
+docker compose up -d snac
+docker compose ps
+docker compose logs --tail=100 snac
+```
+
+Maintenance commands bypass initialization/configuration. The entrypoint
+normalizes this source version's inverted `upgrade` exit codes (1 means success,
+0 means failure) to conventional Docker exit codes. Never run `upgrade`
+while a daemon serves the same data tree. Keep the prior image and backup for
+rollback. Changing `.env` ports or timezone requires `docker compose up -d`;
+`docker compose restart` does not reload environment changes.
