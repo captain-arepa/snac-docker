@@ -221,6 +221,28 @@ manually edit emoji mappings or destination files during a run. If forcibly
 killed or the container stops, inspect the lock directory, staged images and
 live mappings before manual recovery and removal of the lock.
 
+### Custom CSS
+
+[style.css](./style.css) is a Rose Pine theme that preserves snac's layout and
+uses Dawn for the system light preference and classic Rose Pine for dark.
+The palette comes from [Rose Pine](https://rosepinetheme.com/en/palette/).
+Apply it instance-wide without rebuilding the image:
+
+```sh
+docker compose cp ./style.css snac:/data/snac/style.css
+```
+
+Or apply it only to an existing user (replace `admin`):
+
+```sh
+docker compose exec snac mkdir -p /data/snac/user/admin/static
+docker compose cp ./style.css snac:/data/snac/user/admin/static/style.css
+```
+
+Ensure the configured container UID/GID can read the copied file. A user's
+`static/style.css` replaces the instance-wide stylesheet, rather than being
+added to it. Reload the page after applying; cached timelines may delay changes.
+
 ## Configuration and operations
 
 ### Import lookup failures

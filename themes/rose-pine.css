@@ -1,0 +1,110 @@
+/* Rose Pine Dawn / Rose Pine: https://rosepinetheme.com/en/palette/ */
+:root {
+  color-scheme: light;
+  --rp-base: #faf4ed;
+  --rp-surface: #fffaf3;
+  --rp-overlay: #f2e9e1;
+  --rp-text: #464261;
+  --rp-love: #b4637a;
+  --rp-pine: #286983;
+  --rp-iris: #907aa9;
+  --rp-highlight-med: #dfdad9;
+  --rp-highlight-high: #cecacd;
+  --rp-link: var(--rp-pine);
+  --rp-visited: var(--rp-text);
+  --rp-accent: var(--rp-pine);
+  --rp-secondary: var(--rp-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --rp-base: #191724;
+    --rp-surface: #1f1d2e;
+    --rp-overlay: #26233a;
+    --rp-text: #e0def4;
+    --rp-love: #eb6f92;
+    --rp-pine: #31748f;
+    --rp-iris: #c4a7e7;
+    --rp-highlight-med: #403d52;
+    --rp-highlight-high: #524f67;
+    --rp-link: #9ccfd8;
+    --rp-visited: var(--rp-iris);
+    --rp-accent: #ebbcba;
+    --rp-secondary: #908caa;
+  }
+}
+
+body { max-width: 48em; margin: auto; line-height: 1.5; padding: 0.8em; word-wrap: break-word; background: var(--rp-base); color: var(--rp-text); }
+a { color: var(--rp-link); text-underline-offset: 0.15em; }
+a:visited { color: var(--rp-visited); }
+a:hover, a:active { color: var(--rp-accent); text-decoration: underline; }
+::selection { background: var(--rp-highlight-med); color: var(--rp-text); }
+:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 3px; }
+pre { overflow-x: scroll; padding: 0.75em; background: var(--rp-surface); border: 1px solid var(--rp-highlight-med); border-radius: 0.4em; }
+code { background: var(--rp-overlay); border-radius: 0.2em; padding: 0.1em 0.25em; }
+pre code { background: transparent; padding: 0; }
+blockquote { font-style: italic; border-left: 3px solid var(--rp-accent); padding-left: 1em; }
+hr { border: 0; border-top: 1px solid var(--rp-highlight-high); }
+summary { cursor: pointer; color: var(--rp-link); }
+.snac-embedded-video, img { max-width: 100% }
+.snac-origin { font-size: 85%; color: var(--rp-secondary); }
+.snac-score { float: right; font-size: 85%; color: var(--rp-secondary); }
+.snac-top-user { text-align: center; padding-bottom: 2em }
+.snac-top-user-name { font-size: 200%; color: var(--rp-accent); }
+.snac-top-user-id { font-size: 150% }
+.snac-announcement { border: var(--rp-accent) 1px solid; padding: 0.5em; background: var(--rp-surface); border-radius: 0.4em; }
+.snac-avatar { float: left; height: 2.5em; width: 2.5em; padding: 0.25em }
+.snac-author { font-size: 90%; text-decoration: none }
+.snac-author-tag { font-size: 80% }
+.snac-pubdate { color: var(--rp-secondary); font-size: 90% }
+.snac-top-controls { padding-bottom: 1.5em }
+.snac-post { border-top: 1px solid var(--rp-highlight-high); padding-top: 0.5em; padding-bottom: 0.5em; }
+.snac-children { padding-left: 1em; border-left: 1px solid var(--rp-highlight-high); }
+.snac-thread-cont { border-top: 1px dashed var(--rp-highlight-high); }
+.snac-textarea { font-family: inherit; width: 100%; box-sizing: border-box; }
+.snac-history { border: 1px solid var(--rp-highlight-high); border-radius: 3px; margin: 2.5em 0; padding: 0 2em; background: var(--rp-surface); }
+.snac-btn-mute { float: right; margin-left: 0.5em }
+.snac-btn-unmute { float: right; margin-left: 0.5em }
+.snac-btn-follow { float: right; margin-left: 0.5em }
+.snac-btn-unfollow { float: right; margin-left: 0.5em }
+.snac-btn-hide { float: right; margin-left: 0.5em }
+.snac-btn-delete { float: right; margin-left: 0.5em }
+.snac-btn-limit { float: right; margin-left: 0.5em }
+.snac-btn-unlimit { float: right; margin-left: 0.5em }
+.snac-footer { margin-top: 2em; font-size: 75%; color: var(--rp-secondary); }
+.snac-poll-result { margin-left: auto; margin-right: auto; }
+.snac-list-of-lists { padding-left: 0; }
+.snac-list-of-lists li { display: inline; border: 1px solid var(--rp-highlight-high); border-radius: 25px; background: var(--rp-surface);
+  margin-right: 0.5em; padding-left: 0.5em; padding-right: 0.5em; }
+.snac-no-more-unseen-posts { border-top: 1px solid var(--rp-highlight-high); border-bottom: 1px solid var(--rp-highlight-high); padding: 0.5em 0; margin: 1em 0; color: var(--rp-secondary); }
+.snac-reaction { padding:5px; padding-left: 10px; padding-right: 10px; display: inline-flex; margin-right: 5px; font-family: inherit; font-size: medium; height: 2.5rem; vertical-align:middle; align-items:center;}
+.snac-reaction-image { max-width: 100%; max-height: 100%; }
+.snac-reaction-div { border-left: var(--rp-highlight-high); border-left-style: solid; margin-bottom: .3em; padding-left: .3em; border-left-width: 2px; }
+
+input, textarea, select, button {
+  font-family: inherit;
+  font-size: inherit;
+  background-color: var(--rp-surface);
+  color: var(--rp-text);
+  border: 1px solid var(--rp-highlight-high);
+  border-radius: 0.35em;
+  padding: 0.35em 0.5em;
+  accent-color: var(--rp-accent);
+}
+input::placeholder, textarea::placeholder { color: var(--rp-secondary); opacity: 1; }
+button, input[type="submit"], input[type="button"], input[type="reset"], input::file-selector-button {
+  background-color: var(--rp-overlay);
+  color: var(--rp-text);
+  border: 1px solid var(--rp-highlight-high);
+  border-radius: 0.35em;
+  padding: 0.35em 0.75em;
+  cursor: pointer;
+}
+button:hover:not(:disabled), input[type="submit"]:hover:not(:disabled),
+input[type="button"]:hover:not(:disabled), input[type="reset"]:hover:not(:disabled),
+input::file-selector-button:hover { border-color: var(--rp-accent); background-color: var(--rp-highlight-med); }
+button:disabled, input:disabled, textarea:disabled, select:disabled { cursor: not-allowed; opacity: 0.65; }
+.snac-btn-delete, .snac-btn-mute, .snac-btn-hide { border-color: var(--rp-love); }
+progress { accent-color: var(--rp-pine); }
+select { max-width: 40%; }
