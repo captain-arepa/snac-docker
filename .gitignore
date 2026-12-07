@@ -4,3 +4,4 @@ data/
 imports/
 uploads/
 emojis/
+*.csv
