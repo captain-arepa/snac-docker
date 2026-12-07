@@ -21,6 +21,7 @@ COPY --from=builder /build/doc/snac.5 /usr/local/share/man/man5/
 COPY --from=builder /build/doc/snac.8 /usr/local/share/man/man8/
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=755 docker/import-csv.sh /usr/local/bin/import-csv
+COPY --chmod=755 docker/import-emojis.sh /usr/local/bin/import-emojis
 USER snac
 EXPOSE 8001
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

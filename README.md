@@ -163,8 +163,8 @@ Export with `docker compose exec snac snac export_csv /data/snac admin`.
 CSV import is not a full account/follower migration; follow the migration steps
 in [snac.8](./snac2/doc/snac.8) when moving an account.
 
-With the image built, run the isolated utility regression tests with
-`python3 -B -m unittest discover -s tests -p 'test_import_csv.py' -v`.
+With the image built, run the isolated CSV and emoji utility regression tests with
+`python3 -B -m unittest discover -s tests -p 'test_import_*.py' -v`.
 Set `SNAC_TEST_IMAGE` if using an image tag other than `snac-local:production`.
 
 ### Media uploads
@@ -186,24 +186,40 @@ documented ImageMagick/ffmpeg dependencies; this image does not include them.
 
 ### Custom image emojis
 
-Place an image such as `wave.png` in `EMOJI_DIR`, then copy it into an existing
-user's served static directory:
+Place PNG, GIF, JPEG (`.jpg` / `.jpeg`) or WebP images directly in the host
+`EMOJI_DIR` (mounted as `/emojis`). Rebuild after adding or updating
+[the emoji import utility](./docker/import-emojis.sh), then run:
 
 ```sh
-docker compose exec snac mkdir -p /data/snac/user/admin/static/emoji
-docker compose exec snac cp /emojis/wave.png /data/snac/user/admin/static/emoji/
+docker compose build snac
+docker compose up -d snac
+docker compose exec snac import-emojis
 ```
 
-Edit the generated `DATA_DIR/snac/emojis.json` on the host, preserving other
-mappings, and add:
+The utility prompts for an existing user to serve the images, imports all
+supported files directly in `/emojis` (not subfolders), and derives shortcodes
+from filenames: `wave.png` becomes `:wave:`. Names must use only letters, numbers
+and underscores before the extension; invalid supported filenames abort the
+batch. Extensions are normalized to lowercase. SVG and other unsupported
+entries are ignored and counted; files are selected by extension, not decoded.
 
-```json
-":wave:": "https://social.example.com/admin/s/emoji/wave.png"
-```
+Images are copied into `/data/snac/user/USER/static/emoji/`, and shortcodes are
+registered instance-wide in `/data/snac/emojis.json`, preserving existing
+mappings and categories. URLs use the stored instance hostname and prefix.
+Existing shortcodes (including categorized ones) or destination images are
+skipped and reported, never replaced.
 
-Include your prefix if configured (`/fedi/admin/s/emoji/wave.png`). This is a
-member of the existing JSON object, not a complete JSON document. Restart snac
-after changing mappings. Do not delete image files referenced by existing posts.
+The condensed report shows imports, conflicts and unsupported entries. Originals
+in `/emojis` are preserved. **Live images remain in storage** because posts need
+their URLs; only temporary files are removed. Failed or interrupted batches
+roll back new images until the mapping update is committed. This snac version
+reads mappings on demand, so no restart is needed (clients may cache their
+emoji picker). Do not delete image files referenced by existing posts.
+
+An instance-wide `.emoji-import.lock` prevents concurrent utility runs. Do not
+manually edit emoji mappings or destination files during a run. If forcibly
+killed or the container stops, inspect the lock directory, staged images and
+live mappings before manual recovery and removal of the lock.
 
 ## Configuration and operations
 
