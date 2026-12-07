@@ -124,18 +124,43 @@ are copied into live storage, not hard-linked from staging.
 ### CSV imports
 
 Put Mastodon CSV exports (`following_accounts.csv`, `blocked_accounts.csv`,
-`bookmarks.csv`, `lists.csv`) into `IMPORT_DIR` on the host. For user `admin`:
+`bookmarks.csv`, `lists.csv`) into `IMPORT_DIR` on the host. Rebuild the image
+after adding or updating [the import utility](./docker/import-csv.sh), then run:
 
 ```sh
-docker compose exec snac mkdir -p /data/snac/user/admin/import
-docker compose exec snac sh -c 'cp /imports/*.csv /data/snac/user/admin/import/'
-docker compose exec snac snac import_csv /data/snac admin
+docker compose build snac
+docker compose up -d snac
+docker compose exec snac import-csv
 ```
 
-For multiple users, use separate staging subfolders and adjust the copy source.
+The utility prompts for an existing username, a CSV path relative to `/imports`
+(including staging subfolders), and the type: following, blocked accounts, lists,
+or bookmarks. It copies only that file to the user's import directory under the
+filename snac expects, runs `snac import_csv`, and removes the container copy on
+completion, failure, or a catchable interruption. **The original staging file is
+preserved**; `/imports` remains read-only. Blocked accounts become snac MUTEs.
+
+Existing recognized CSVs in the user's import directory cause the utility to
+refuse the import, avoiding overwrites or accidentally importing other files.
+A per-user lock prevents concurrent utility runs; if forcibly killed or the
+container stops, inspect leftover files and the user's `.csv-import.lock`
+directory before retrying.
+
+The final condensed report shows logged actions, already-present accounts,
+reported item errors, cleanup status, and elapsed time. Following counts are
+queued requests, not confirmations from remote servers; list imports can also
+queue follows. snac can return zero despite item failures, so the utility checks
+its diagnostics and exits nonzero for reported errors, displaying the full
+diagnostics on failure. This is not full CSV validation or a guarantee of remote
+delivery. Missing unselected CSV files are expected and are not counted as errors.
+
 Export with `docker compose exec snac snac export_csv /data/snac admin`.
 CSV import is not a full account/follower migration; follow the migration steps
 in [snac.8](./snac2/doc/snac.8) when moving an account.
+
+With the image built, run the isolated utility regression tests with
+`python3 -B -m unittest discover -s tests -p 'test_import_csv.py' -v`.
+Set `SNAC_TEST_IMAGE` if using an image tag other than `snac-local:production`.
 
 ### Media uploads
 
