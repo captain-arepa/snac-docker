@@ -140,11 +140,16 @@ filename snac expects, runs `snac import_csv`, and removes the container copy on
 completion, failure, or a catchable interruption. **The original staging file is
 preserved**; `/imports` remains read-only. Blocked accounts become snac MUTEs.
 
-Existing recognized CSVs in the user's import directory cause the utility to
-refuse the import, avoiding overwrites or accidentally importing other files.
-A per-user lock prevents concurrent utility runs; if forcibly killed or the
-container stops, inspect leftover files and the user's `.csv-import.lock`
-directory before retrying.
+Existing recognized CSVs in the user's import directory are temporarily moved
+into the user's `.csv-import.lock` directory, so only the selected CSV is imported.
+Cleanup restores those originals, including after failures or catchable
+interruptions, and reports the number restored. Restoration never overwrites a
+file that appeared in the meantime; on a conflict, the utility exits nonzero and
+preserves the backup in the lock directory for manual recovery.
+A per-user lock prevents concurrent utility runs. Do not run manual CSV imports
+or modify import files during a utility run. If forcibly killed or the container
+stops, inspect leftover files and restore backups from `.csv-import.lock` before
+removing that directory and retrying.
 
 The final condensed report shows logged actions, already-present accounts,
 reported item errors, cleanup status, and elapsed time. Following counts are

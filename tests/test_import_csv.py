@@ -31,6 +31,7 @@ case "${MOCK_RESULT:-success}" in
     item_error) echo 'Webfinger error for account missing@example.com' >&2 ;;
     command_error) echo 'Instance unavailable' >&2; exit 7 ;;
     interrupted) kill -TERM "$PPID"; sleep 1 ;;
+    restore_conflict) echo 'new file' > "$dir/bookmarks.csv" ;;
 esac
 """
 
@@ -118,17 +119,66 @@ class ImportCsvTest(unittest.TestCase):
                 self.assertIn("Container copy: removed", completed.stdout)
                 self.assert_cleaned()
 
-    def test_existing_csv_is_preserved_and_not_imported(self):
+    def test_existing_csvs_are_isolated_and_restored_on_every_exit(self):
         directory = self.user / "import"
         directory.mkdir()
-        existing = directory / "bookmarks.csv"
-        existing.write_text("keep me\n")
+        originals = {
+            name: f"original {name}\n"
+            for name in ["following_accounts.csv", "blocked_accounts.csv",
+                         "lists.csv", "bookmarks.csv"]
+        }
+        for name, content in originals.items():
+            (directory / name).write_text(content)
+        for result in ["success", "item_error", "command_error", "interrupted"]:
+            with self.subTest(result=result):
+                completed = self.run_import(result=result)
+                self.assertEqual(completed.returncode == 0, result == "success",
+                                 completed.stderr)
+                self.assertIn("Existing CSVs: restored | Restored: 4", completed.stdout)
+                if result != "interrupted":
+                    self.assertIn("Following: 1 | MUTEd: 0", completed.stdout)
+                for name, content in originals.items():
+                    self.assertEqual((directory / name).read_text(), content)
+                self.assertEqual(len(list(directory.iterdir())), 4)
+                self.assertEqual(self.source.read_text(), "fixture\n")
+                self.assertFalse((self.user / ".csv-import.lock").exists())
+
+    def test_restore_conflict_keeps_backup_and_new_file(self):
+        directory = self.user / "import"
+        directory.mkdir()
+        (directory / "bookmarks.csv").write_text("original\n")
+        completed = self.run_import(result="restore_conflict")
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("Cannot restore", completed.stderr)
+        self.assertIn("Existing CSVs: failed | Restored: 0", completed.stdout)
+        self.assertEqual((directory / "bookmarks.csv").read_text(), "new file\n")
+        backup = self.user / ".csv-import.lock/bookmarks.csv"
+        self.assertEqual(backup.read_text(), "original\n")
+        self.assertFalse((directory / "following_accounts.csv").exists())
+
+    def test_dangling_symlink_is_set_aside_and_restored(self):
+        directory = self.user / "import"
+        directory.mkdir()
+        original = directory / "following_accounts.csv"
+        original.symlink_to("missing-target")
+        completed = self.run_import()
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertTrue(original.is_symlink())
+        self.assertEqual(os.readlink(original), "missing-target")
+        self.assertIn("Restored: 1", completed.stdout)
+        self.assertFalse((self.user / ".csv-import.lock").exists())
+
+    def test_directory_is_rejected_before_moving_existing_files(self):
+        directory = self.user / "import"
+        directory.mkdir()
+        (directory / "following_accounts.csv").write_text("original\n")
+        (directory / "lists.csv").mkdir()
         completed = self.run_import()
         self.assertNotEqual(completed.returncode, 0)
-        self.assertIn("would also be imported", completed.stderr)
-        self.assertEqual(existing.read_text(), "keep me\n")
+        self.assertIn("not a regular file", completed.stderr)
+        self.assertEqual((directory / "following_accounts.csv").read_text(), "original\n")
+        self.assertTrue((directory / "lists.csv").is_dir())
         self.assertFalse((self.user / ".csv-import.lock").exists())
-        self.assertFalse((directory / "following_accounts.csv").exists())
 
     def test_occupied_lock_is_not_removed(self):
         lock = self.user / ".csv-import.lock"

@@ -17,6 +17,9 @@ members=0
 bookmarks=0
 existing=0
 errors=0
+restored=0
+restore_status='not needed'
+filenames='following_accounts.csv blocked_accounts.csv lists.csv bookmarks.csv'
 started=$(date +%s)
 
 finish() {
@@ -32,9 +35,31 @@ finish() {
         fi
     fi
     if [ -n "$lock" ]; then
-        if ! rmdir "$lock"; then
-            status=1
-            result=failed
+        for name in $filenames; do
+            backup="$lock/$name"
+            if [ -e "$backup" ] || [ -L "$backup" ]; then
+                original="$import_dir/$name"
+                if [ -e "$original" ] || [ -L "$original" ] ||
+                    ! mv -nT "$backup" "$original" ||
+                    [ -e "$backup" ] || [ -L "$backup" ]; then
+                    printf 'Error: Cannot restore %s; original preserved at %s. Resolve the conflict before removing the lock.\n' \
+                        "$original" "$backup" >&2
+                    restore_status=failed
+                    status=1
+                    result=failed
+                else
+                    restored=$((restored + 1))
+                    if [ "$restore_status" != failed ]; then
+                        restore_status=restored
+                    fi
+                fi
+            fi
+        done
+        if [ "$restore_status" != failed ]; then
+            if ! rmdir "$lock"; then
+                status=1
+                result=failed
+            fi
         fi
     fi
     if [ -n "$log" ]; then
@@ -54,6 +79,7 @@ finish() {
         "$following" "$muted" "$members" "$bookmarks"
     printf 'Already present: %s | Reported item errors: %s\n' "$existing" "$errors"
     printf 'Container copy: %s | Elapsed: %ss\n' "$cleanup" "$elapsed"
+    printf 'Existing CSVs: %s | Restored: %s\n' "$restore_status" "$restored"
     exit "$status"
 }
 trap finish EXIT
@@ -103,10 +129,17 @@ mkdir "$lock_path" || fail 'Cannot acquire the user import lock; another import 
 lock=$lock_path
 import_dir="$user_dir/import"
 mkdir -p "$import_dir"
+# Reject directories before moving any files.
+for name in $filenames; do
+    if [ -e "$import_dir/$name" ] && [ ! -f "$import_dir/$name" ] &&
+        [ ! -L "$import_dir/$name" ]; then
+        fail "$import_dir/$name is not a regular file or symlink."
+    fi
+done
 # import_csv reads all four filenames, not just the selected one.
-for name in following_accounts.csv blocked_accounts.csv lists.csv bookmarks.csv; do
+for name in $filenames; do
     if [ -e "$import_dir/$name" ] || [ -L "$import_dir/$name" ]; then
-        fail "Existing $import_dir/$name would also be imported; move it aside first."
+        mv "$import_dir/$name" "$lock/$name"
     fi
 done
 
