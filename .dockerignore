@@ -2,6 +2,7 @@
 !Dockerfile
 !docker/
 !docker/entrypoint.sh
+!docker/snac-dns.patch
 !snac2/
 !snac2/Makefile
 !snac2/*.c

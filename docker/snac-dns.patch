@@ -1,0 +1,10 @@
+--- a/sandbox.c
++++ b/sandbox.c
+@@ -93,6 +93,7 @@
+     LL_PATH("/dev/urandom",         rf       );
+     LL_PATH("/etc/resolv.conf",     rf       );
+     LL_PATH("/etc/hosts",           rf       );
++    LL_PATH("/etc/nsswitch.conf",   rf       );
+     LL_PATH("/etc/ssl",             rf|rd    );
+     if ((resolved_path = realpath("/etc/ssl/cert.pem", NULL))) {
+         /* some distros like cert.pem to be a symlink */

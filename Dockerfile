@@ -7,6 +7,7 @@ RUN if [ -d /source/snac2 ]; then \
     else \
         git clone --depth 1 https://codeberg.org/grunfink/snac2.git /build; \
     fi \
+    && patch --batch --forward -p1 < /source/docker/snac-dns.patch \
     && make CFLAGS="-O2 -Wall -Wextra -pedantic" CPPFLAGS="-DWITH_LINUX_SANDBOX"
 
 FROM alpine:3.23

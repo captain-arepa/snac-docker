@@ -6,6 +6,8 @@ when present, or a shallow clone of
 with **Ubuntu host nginx** terminating TLS. No nginx container is needed.
 The supplied [Dockerfile](./Dockerfile) runs snac as a non-root user, compiles
 Linux Landlock support, and includes CA certificates and translations.
+The build applies [a narrow resolver fix](./docker/snac-dns.patch) so Landlock
+allows reading Alpine's `/etc/nsswitch.conf`, which its DNS resolver needs.
 The binary, translations and manuals always come from the same selected source.
 A present but incomplete local source directory fails the build rather than
 silently falling back to upstream. Cloning requires internet access; to refresh
@@ -170,6 +172,24 @@ member of the existing JSON object, not a complete JSON document. Restart snac
 after changing mappings. Do not delete image files referenced by existing posts.
 
 ## Configuration and operations
+
+### Import lookup failures
+
+`snac webfinger` reporting `status: -6` means libcurl could not resolve a host.
+If standalone container `curl` works but snac fails with `Linux sandbox enabled`,
+older builds may be missing the resolver-file permission fixed by this image.
+Rebuild and recreate the container, then retry the import:
+
+```sh
+docker compose build snac
+docker compose up -d snac
+docker compose exec snac snac import_csv /data/snac admin
+```
+
+Replace `admin` with the destination username. Keep Landlock enabled; the fix
+grants read access to the resolver configuration rather than disabling sandboxing.
+
+### Server settings
 
 Edit `DATA_DIR/snac/server.json` while snac is stopped and restart it afterwards.
 See [snac.8](./snac2/doc/snac.8) for administrator identity/title, retention,
