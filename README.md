@@ -12,6 +12,13 @@ silently falling back to upstream. Cloning requires internet access; to refresh
 the upstream checkout instead of reusing Docker's build cache, run
 `docker compose build --pull --no-cache snac`.
 
+## License
+
+The deployment configuration, scripts and documentation in this repository are
+licensed under the [MIT License](./LICENSE). Upstream snac retains its own
+[MIT License and copyright notice](./snac2/LICENSE); other bundled dependencies
+retain their respective licenses.
+
 ## First deployment
 
 1. Install Docker Engine and the Compose plugin on the server. Point your domain's
