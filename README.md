@@ -1,9 +1,16 @@
 # snac-docker
 
-Production Docker Compose deployment built from the local [snac2 source](./snac2),
+Production Docker Compose deployment built from the local [snac2 source](./snac2)
+when present, or a shallow clone of
+[upstream snac2](https://codeberg.org/grunfink/snac2.git) when that directory is absent,
 with **Ubuntu host nginx** terminating TLS. No nginx container is needed.
 The supplied [Dockerfile](./Dockerfile) runs snac as a non-root user, compiles
 Linux Landlock support, and includes CA certificates and translations.
+The binary, translations and manuals always come from the same selected source.
+A present but incomplete local source directory fails the build rather than
+silently falling back to upstream. Cloning requires internet access; to refresh
+the upstream checkout instead of reusing Docker's build cache, run
+`docker compose build --pull --no-cache snac`.
 
 ## First deployment
 
