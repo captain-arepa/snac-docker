@@ -13,6 +13,10 @@ A present but incomplete local source directory fails the build rather than
 silently falling back to upstream. Cloning requires internet access; to refresh
 the upstream checkout instead of reusing Docker's build cache, run
 `docker compose build --pull --no-cache snac`.
+The build context includes the `docker/` and `snac2/` directories (excluding
+snac's Git metadata and build outputs) but excludes other root-level paths,
+including data and staging directories. Do not put private files in `docker/` or
+`snac2/`; those directories must be readable by the user running the build.
 
 ## License
 
