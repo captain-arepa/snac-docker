@@ -16,7 +16,7 @@
   --rp-secondary: var(--rp-text);
 }
 
-@media (prefers-color-scheme: dark) {
+@media all {
   :root {
     color-scheme: dark;
     --rp-base: #191724;
